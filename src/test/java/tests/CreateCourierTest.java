@@ -10,24 +10,28 @@ import org.junit.Test;
 
 import java.util.UUID;
 
+import static org.apache.http.HttpStatus.*;
 import static org.hamcrest.CoreMatchers.equalTo;
 
 public class CreateCourierTest {
     private CourierClient courierClient;
     private Courier courier;
-    private Integer courierId;
 
     @Before
     public void setUp() {
         courierClient = new CourierClient();
         String uniqueLogin = "courier_" + UUID.randomUUID();
-        courier = new Courier(uniqueLogin, "1234", "Иван");
+        courier = new Courier(uniqueLogin, "1234", "Ivan");
     }
 
     @After
     public void tearDown() {
-        if (courierId != null) {
-            courierClient.delete(courierId);
+        if (courier.getLogin() != null && courier.getPassword() != null) {
+            Integer courierId = courierClient.login(CourierCredentials.from(courier))
+                    .extract().path("id");
+            if (courierId != null) {
+                courierClient.delete(courierId);
+            }
         }
     }
 
@@ -35,35 +39,28 @@ public class CreateCourierTest {
     @DisplayName("Успешное создание курьера")
     public void courierCanBeCreated() {
         courierClient.create(courier)
-                .statusCode(201)
+                .statusCode(SC_CREATED)
                 .body("ok", equalTo(true));
-
-        courierId = courierClient.login(CourierCredentials.from(courier))
-                .extract().path("id");
     }
 
     @Test
     @DisplayName("Нельзя создать двух одинаковых курьеров")
     public void cannotCreateDuplicateCourier() {
-        courierClient.create(courier).statusCode(201);
-        courierId = courierClient.login(CourierCredentials.from(courier))
-                .extract().path("id");
+        courierClient.create(courier).statusCode(SC_CREATED);
 
         courierClient.create(courier)
-                .statusCode(409)
+                .statusCode(SC_CONFLICT)
                 .body("message", equalTo("Этот логин уже используется. Попробуйте другой."));
     }
 
     @Test
     @DisplayName("Ошибка при создании курьера с уже существующим логином")
     public void cannotCreateCourierWithExistingLogin() {
-        courierClient.create(courier).statusCode(201);
-        courierId = courierClient.login(CourierCredentials.from(courier))
-                .extract().path("id");
+        courierClient.create(courier).statusCode(SC_CREATED);
 
-        Courier anotherCourier = new Courier(courier.getLogin(), "9999", "Петр");
+        Courier anotherCourier = new Courier(courier.getLogin(), "9999", "Petr");
         courierClient.create(anotherCourier)
-                .statusCode(409)
+                .statusCode(SC_CONFLICT)
                 .body("message", equalTo("Этот логин уже используется. Попробуйте другой."));
     }
 
@@ -72,7 +69,7 @@ public class CreateCourierTest {
     public void cannotCreateCourierWithoutLogin() {
         courier.setLogin(null);
         courierClient.create(courier)
-                .statusCode(400)
+                .statusCode(SC_BAD_REQUEST)
                 .body("message", equalTo("Недостаточно данных для создания учетной записи"));
     }
 
@@ -81,7 +78,7 @@ public class CreateCourierTest {
     public void cannotCreateCourierWithoutPassword() {
         courier.setPassword(null);
         courierClient.create(courier)
-                .statusCode(400)
+                .statusCode(SC_BAD_REQUEST)
                 .body("message", equalTo("Недостаточно данных для создания учетной записи"));
     }
 }

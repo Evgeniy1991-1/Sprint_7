@@ -10,6 +10,7 @@ import org.junit.Test;
 
 import java.util.UUID;
 
+import static org.apache.http.HttpStatus.*;
 import static org.hamcrest.CoreMatchers.equalTo;
 import static org.hamcrest.CoreMatchers.notNullValue;
 
@@ -22,8 +23,8 @@ public class LoginCourierTest {
     public void setUp() {
         courierClient = new CourierClient();
         String uniqueLogin = "courier_" + UUID.randomUUID();
-        courier = new Courier(uniqueLogin, "1234", "Иван");
-        courierClient.create(courier).statusCode(201);
+        courier = new Courier(uniqueLogin, "1234", "Ivan");
+        courierClient.create(courier).statusCode(SC_CREATED);
     }
 
     @After
@@ -41,7 +42,7 @@ public class LoginCourierTest {
     @DisplayName("Успешная авторизация курьера возвращает id")
     public void courierCanLoginSuccessfully() {
         courierId = courierClient.login(CourierCredentials.from(courier))
-                .statusCode(200)
+                .statusCode(SC_OK)
                 .body("id", notNullValue())
                 .extract().path("id");
     }
@@ -51,7 +52,7 @@ public class LoginCourierTest {
     public void loginWithWrongPasswordReturnsError() {
         CourierCredentials wrongPass = new CourierCredentials(courier.getLogin(), "wrong_pass");
         courierClient.login(wrongPass)
-                .statusCode(404)
+                .statusCode(SC_NOT_FOUND)
                 .body("message", equalTo("Учетная запись не найдена"));
     }
 
@@ -60,7 +61,7 @@ public class LoginCourierTest {
     public void loginWithNonExistentUserReturnsError() {
         CourierCredentials nonExistent = new CourierCredentials("non_existent_" + UUID.randomUUID(), "1234");
         courierClient.login(nonExistent)
-                .statusCode(404)
+                .statusCode(SC_NOT_FOUND)
                 .body("message", equalTo("Учетная запись не найдена"));
     }
 
@@ -69,7 +70,7 @@ public class LoginCourierTest {
     public void loginWithoutLoginReturnsError() {
         CourierCredentials noLogin = new CourierCredentials(null, courier.getPassword());
         courierClient.login(noLogin)
-                .statusCode(400)
+                .statusCode(SC_BAD_REQUEST)
                 .body("message", equalTo("Недостаточно данных для входа"));
     }
 
@@ -78,7 +79,7 @@ public class LoginCourierTest {
     public void loginWithoutPasswordReturnsError() {
         CourierCredentials noPassword = new CourierCredentials(courier.getLogin(), "");
         courierClient.login(noPassword)
-                .statusCode(400)
+                .statusCode(SC_BAD_REQUEST)
                 .body("message", equalTo("Недостаточно данных для входа"));
     }
 }
